@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>সিগন্যাল বট</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0d1117;color:#e6edf3;font-family:system-ui,sans-serif;padding:calc(10px + env(safe-area-inset-top)) 10px calc(16px + env(safe-area-inset-bottom));max-width:560px;margin:auto}
+.row{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px}
+button{background:#161b22;color:#e6edf3;border:1px solid #30363d;border-radius:8px;padding:9px 12px;font-size:14px;white-space:nowrap}
+button.on{background:#1f6feb;border-color:#1f6feb}
+.card{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:12px;margin-bottom:8px}
+.top{display:flex;justify-content:space-between;align-items:baseline}
+#price{font-size:30px;font-weight:700}#timer{font-size:22px;color:#d29922}
+small,.muted{color:#8b949e;font-size:12px}
+canvas{width:100%;height:270px;display:block}
+#sig{font-size:24px;font-weight:700;margin-bottom:6px}
+.lv{display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid #30363d}
+.g{color:#3fb950}.r{color:#f85149}.b{color:#58a6ff}
+input{background:#0d1117;color:#fff;border:1px solid #30363d;border-radius:8px;padding:9px;font-size:16px;width:100%}
+h1{font-size:20px;color:#f0b90b}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.card{border-radius:16px;background:linear-gradient(180deg,#171d27,#12171f)}
+button.on{background:#f0b90b;border-color:#f0b90b;color:#111;font-weight:700}
+.ba{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:10px 0 6px;text-align:center}
+.ba div{background:#0d1117;border-radius:10px;padding:8px}.ba b{display:block;font-size:15px}
+</style>
+</head>
+<body>
+<header><h1>✦ সিগন্যাল বট</h1><small id="clock">ঢাকা --:--:--</small></header>
+<div class="row" id="markets"></div>
+<div class="row" id="tfs"></div>
+<div class="card">
+  <div class="top"><div id="price">--</div><div id="timer">--:--</div></div>
+  <div class="ba"><div><small>Bid</small><b class="g" id="bid">--</b></div><div><small>Ask</small><b class="r" id="ask">--</b></div><div><small>Spread</small><b id="spr">--</b></div></div>
+  <small id="ohlc"></small><br>
+  <small id="status">কানেক্ট হচ্ছে…</small>
+</div>
+<div class="card" style="padding:4px"><small style="padding-left:6px"><span style="color:#f0b90b">━ EMA 9</span> &nbsp; <span style="color:#58a6ff">━ EMA 21</span> &nbsp; মোটা লাইন: সবুজ = আপ, হলুদ = ডাউন · ফাঁপা ক্যান্ডেল = দাম বেড়েছে</small><canvas id="cv"></canvas></div>
+<div class="card">
+  <div id="sig">অপেক্ষা করুন</div>
+  <div class="muted" id="why">ক্যান্ডেল শেষ হওয়ার ১০ সেকেন্ড আগে অ্যানালাইসিস আসবে।</div>
+  <div class="lv"><span class="b">এন্ট্রি</span><b id="en">--</b></div>
+  <div class="lv"><span class="g">টেক প্রফিট (TP)</span><b id="tp">--</b></div>
+  <div class="lv"><span class="r">স্টপ লস (SL)</span><b id="sl">--</b></div>
+</div>
+<div class="card"><b>বায়ার বনাম সেলার (লাইভ)</b><div id="flow" class="muted">ডেটা আসছে…</div></div>
+<div class="card"><b>টার্গেট ট্রেন্ড</b><div id="tt" class="muted">ডেটা আসছে…</div></div>
+<div class="card"><b>ফুটপ্রিন্ট (ডলারে কেনা-বেচা)</b><div id="fp" class="muted">ডেটা আসছে…</div></div>
+<div class="card"><b>বড় অর্ডার ($5,000+)</b><div id="big" class="muted">পেজ খোলার পর বড় অর্ডার এলে এখানে দেখাবে।</div></div>
+<div class="card"><b>পরের ক্যান্ডেল (অনুমান)</b><div id="nx" class="muted">ক্যান্ডেল শেষ হওয়ার ১০ সেকেন্ড আগে আসবে।</div><small id="nxa"></small></div>
+<div class="row"><button id="snd">🔔 সাউন্ড চালু করুন</button></div>
+<div class="card">
+  <div class="muted" style="margin-bottom:6px">Exness-এর প্রাইস মেলাতে: এখন Exness-এ যে প্রাইস দেখছেন সেটা লিখুন</div>
+  <div class="row" style="margin:0"><input id="ex" inputmode="decimal" placeholder="Exness প্রাইস"><button id="set">মেলাও</button><button id="clr">মুছুন</button></div>
+  <small id="off"></small>
+</div>
+<div class="card"><b>আগের ক্যান্ডেলে এই নিয়মের ফল</b><div id="bt" class="muted">হিসাব হচ্ছে…</div></div>
+<div class="card"><b>এখনকার সিগন্যালের ফল</b><div id="log" class="muted">এখনো কোনো সিগন্যাল নেই।</div></div>
+<div class="muted">সিগন্যাল শুধু একটা হিসাব, লাভের নিশ্চয়তা নেই। আগে ডেমো অ্যাকাউন্টে পরীক্ষা করুন। প্রাইস Binance থেকে আসে, Exness থেকে নয়। গোল্ডের জন্য PAXG (গোল্ড টোকেন) ব্যবহার হয়েছে, তাই XAUUSD থেকে কিছুটা আলাদা চলতে পারে। পেজ খোলা ও স্ক্রিন অন রাখুন।</div>
+<script>
+const M=[['গোল্ড','PAXGUSDT'],['BTC','BTCUSDT'],['ETH','ETHUSDT'],['SOL','SOLUSDT'],['BNB','BNBUSDT']];
+const TF=[['1m',60],['5m',300],['15m',900],['1h',3600]];
+const API='https://data-api.binance.vision/api/v3/',WSS='wss://data-stream.binance.vision/ws/';
+const $=id=>document.getElementById(id);
+let sym='PAXGUSDT',tf='1m',sec=60,C=[],ws,gen=0,skew=0,last=0,signalled=0,sig=null,hist=[],actx,wake;
+const load=k=>{try{return +localStorage.getItem(k)||0}catch(e){return 0}};
+const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+let off=load('off_'+sym);
+const now=()=>Date.now()+skew;
+const fmt=v=>(v+off).toFixed(2);
+
+function ema(a,n){const k=2/(n+1);let p=a[0];return a.map(v=>p=v*k+p*(1-k))}
+// candles -> {dir:1|-1|0, atr, why}
+function analyze(c){
+  if(c.length<60)return{dir:0,atr:0,why:'ডেটা কম'};
+  c=c.slice(-200);
+  const cl=c.map(x=>x.c),n=c.length-1,k=c[n];
+  const e9=ema(cl,9),e21=ema(cl,21),e50=ema(cl,50);
+  const e12=ema(cl,12),e26=ema(cl,26),macd=e12.map((v,i)=>v-e26[i]),ms=ema(macd,9);
+  let up=0,dn=0,tr=0;
+  for(let i=n-13;i<=n;i++){const d=cl[i]-cl[i-1];d>0?up+=d:dn-=d;
+    tr+=Math.max(c[i].h-c[i].l,Math.abs(c[i].h-cl[i-1]),Math.abs(c[i].l-cl[i-1]))}
+  const rsi=up+dn?100*up/(up+dn):50,atr=tr/14;
+  const range=k.h-k.l||1e-9,body=(k.c-k.o)/range,
+    lw=(Math.min(k.o,k.c)-k.l)/range,uw=(k.h-Math.max(k.o,k.c))/range;
+  let s=0;const why=[];
+  const add=(v,t)=>{s+=v;why.push((v>0?'▲ ':'▼ ')+t)};
+  add(e9[n]>e21[n]?1:-1,'EMA 9/21');
+  add(k.c>e50[n]?1:-1,'ট্রেন্ড EMA50');
+  add(macd[n]>ms[n]?1:-1,'MACD');
+  if(rsi>55&&rsi<72)add(1,'RSI '+rsi.toFixed(0));
+  else if(rsi<45&&rsi>28)add(-1,'RSI '+rsi.toFixed(0));
+  if(Math.abs(body)>.55)add(body>0?1:-1,'শক্ত ক্যান্ডেল বডি');
+  if(lw>.5)add(1,'নিচে রিজেকশন');
+  if(uw>.5)add(-1,'উপরে রিজেকশন');
+  let dir=s>=4?1:s<=-4?-1:0;
+  if((dir>0&&rsi>=72)||(dir<0&&rsi<=28))dir=0;
+  return{dir,atr,score:s,why:why.join(' · ')};
+}
+const levels=(dir,entry,atr)=>({dir,entry,tp:entry+dir*atr*1.8,sl:entry-dir*atr*1.2});
+// SL is checked first: if one candle touches both, count it as a loss
+function outcome(s,k){
+  if(s.dir>0?k.l<=s.sl:k.h>=s.sl)return'loss';
+  if(s.dir>0?k.h>=s.tp:k.l<=s.tp)return'win';
+  return null;
+}
+// lean of the next candle, from indicators, pattern and pressure
+function nextCandle(c){
+  const a=analyze(c),d=c.slice(-10),k=c[c.length-1],p=c[c.length-2];
+  let buy=0,all=0;d.forEach(x=>{buy+=x.c-x.l;all+=x.h-x.l});
+  let vol=0,bvol=0;d.forEach(x=>{vol+=x.v||0;bvol+=x.bv||0});
+  const bp=vol?Math.round(100*bvol/vol):all?Math.round(100*buy/all):50;
+  const r=k.h-k.l||1e-9,b=Math.abs(k.c-k.o),lw=Math.min(k.o,k.c)-k.l,uw=k.h-Math.max(k.o,k.c);
+  let pat='বিশেষ প্যাটার্ন নেই',ps=0;
+  if(k.c>k.o&&p.c<p.o&&k.c>=p.o&&k.o<=p.c){pat='বুলিশ এনগালফিং';ps=2}
+  else if(k.c<k.o&&p.c>p.o&&k.c<=p.o&&k.o>=p.c){pat='বেয়ারিশ এনগালফিং';ps=-2}
+  else if(b<r*.1)pat='ডোজি (দ্বিধা)';
+  else if(lw>2*b&&uw<b){pat='হ্যামার';ps=2}
+  else if(uw>2*b&&lw<b){pat='শুটিং স্টার';ps=-2}
+  const score=(a.score||0)+ps+(bp>55?1:bp<45?-1:0);
+  const size=c.slice(-14).reduce((t,x)=>t+x.h-x.l,0)/Math.min(14,c.length);
+  return{dir:score>=2?1:score<=-2?-1:0,bp,pat,size};
+}
+function showNext(){
+  const n=nextCandle(C);
+  $('nx').className=n.dir>0?'g':n.dir<0?'r':'muted';
+  $('nx').innerHTML=`<b style="font-size:20px">${n.dir>0?'▲ উপরে যাওয়ার ঝোঁক':n.dir<0?'▼ নিচে যাওয়ার ঝোঁক':'↔ দিক পরিষ্কার না'}</b><br>আনুমানিক সাইজ: ${n.size.toFixed(2)}<br>বায়ার প্রেশার ${n.bp}% · সেলার প্রেশার ${100-n.bp}%<br>প্যাটার্ন: ${n.pat}`;
+}
+function nextAccuracy(){
+  let ok=0,t=0;
+  for(let i=200;i<C.length-1;i++){
+    const n=nextCandle(C.slice(i-199,i+1)),x=C[i+1];
+    if(n.dir&&x.c!==x.o){t++;if((x.c>x.o?1:-1)===n.dir)ok++}
+  }
+  $('nxa').textContent=t?`আগের ${t}টা অনুমানের মধ্যে ${(100*ok/t).toFixed(0)}% মিলেছে (৫০% মানে কয়েন টস)।`:'';
+}
+// Target Trend style: price band built from SMA of high/low plus ATR; a close beyond the band flips the trend
+function targetTrend(c){
+  const out=[];let dir=0,flip=null,hs=0,ls=0,atr=0;
+  for(let i=0;i<c.length;i++){
+    const k=c[i],pc=i?c[i-1].c:k.o,tr=Math.max(k.h-k.l,Math.abs(k.h-pc),Math.abs(k.l-pc));
+    atr+=(tr-atr)/Math.min(i+1,200);hs+=k.h;ls+=k.l;
+    if(i>=10){hs-=c[i-10].h;ls-=c[i-10].l}
+    const n=Math.min(i+1,10),a=atr*.8,up=hs/n+a,lo=ls/n-a;
+    const nd=i<10?0:k.c>up?1:k.c<lo?-1:dir;
+    if(nd!==dir){dir=nd;flip={i,entry:k.c,sl:dir>0?lo:up,a}}
+    out.push({dir,line:dir>0?lo:dir<0?up:null,flip});
+  }
+  return out;
+}
+let TT=[];
+const money=v=>'$'+(v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(1)+'K':v.toFixed(0));
+const clockOf=t=>new Date(t).toLocaleTimeString('en-GB',{timeZone:'Asia/Dhaka',hour:'2-digit',minute:'2-digit'});
+function showExtra(){
+  const t=TT[TT.length-1];
+  if(t&&t.dir){
+    const f=t.flip,after=C.slice(f.i+1);
+    const rows=[1,2,3].map(n=>{const v=f.entry+t.dir*f.a*5*n,hit=after.some(k=>t.dir>0?k.h>=v:k.l<=v);
+      return`<div class="lv"><span class="g">টার্গেট ${n}${hit?' ✅':''}</span><b>${fmt(v)}</b></div>`}).join('');
+    $('tt').innerHTML=`<b style="font-size:20px;color:${t.dir>0?'#3fb950':'#f0d000'}">${t.dir>0?'▲ আপ ট্রেন্ড':'▼ ডাউন ট্রেন্ড'}</b> <small>শুরু ${clockOf(C[f.i].t)}</small><div class="lv"><span class="b">এন্ট্রি</span><b>${fmt(f.entry)}</b></div>${rows}<div class="lv"><span class="r">স্টপ লস</span><b>${fmt(f.sl)}</b></div>`;
+  }else $('tt').textContent='এখনো ট্রেন্ড তৈরি হয়নি।';
+  $('fp').innerHTML='<table style="width:100%;font-size:13px;text-align:right"><tr><th style="text-align:left">সময়</th><th>কেনা</th><th>বেচা</th><th>পার্থক্য</th></tr>'+
+    C.slice(-6).reverse().map(k=>{const b=k.bq||0,a=(k.q||0)-b,d=b-a;return`<tr><td style="text-align:left">${clockOf(k.t)}</td><td class="g">${money(b)}</td><td class="r">${money(a)}</td><td class="${d>=0?'g':'r'}">${d>=0?'+':'-'}${money(Math.abs(d))}</td></tr>`}).join('')+'</table>';
+}
+let tws,big=[];
+function showBig(){
+  $('big').innerHTML=big.length?big.map(o=>`<div class="lv"><span class="${o.buy?'g':'r'}">${o.buy?'কেনা':'বেচা'} ${money(o.usd)}</span><span>${fmt(o.price)} · ${new Date(o.t).toLocaleTimeString('en-GB',{timeZone:'Asia/Dhaka'})}</span></div>`).join(''):'পেজ খোলার পর বড় অর্ডার এলে এখানে দেখাবে।';
+}
+function startTrades(){
+  if(tws){tws.onmessage=null;tws.close()}
+  big=[];showBig();const want=sym;
+  tws=new WebSocket(`${WSS}${sym.toLowerCase()}@aggTrade`);
+  tws.onmessage=e=>{if(want!==sym)return;const d=JSON.parse(e.data),usd=d.p*d.q;if(!(usd>=5000))return;
+    // m=true means the buyer was the resting side, so the aggressor sold
+    big.unshift({buy:!d.m,usd,price:+d.p,t:d.T});big.length=Math.min(big.length,8);showBig()};
+}
+let extraAt=0;
+function backtest(){
+  let w=0,l=0,open=null;
+  for(let i=60;i<C.length-1;i++){
+    if(open){const r=outcome(open,C[i]);if(r){r==='win'?w++:l++;open=null}}
+    if(!open){const a=analyze(C.slice(Math.max(0,i-199),i+1));if(a.dir)open=levels(a.dir,C[i].c,a.atr)}
+  }
+  const t=w+l;
+  $('bt').textContent=t?`${t}টা ট্রেড: TP ${w}, SL ${l} → জয় ${(100*w/t).toFixed(0)}%। স্প্রেড বাদে সমান-সমান থাকতে ৪০% লাগে।`:'যথেষ্ট সিগন্যাল পাওয়া যায়নি।';
+}
+
+function render(){
+  const k=C[C.length-1];if(!k)return;
+  $('price').textContent=fmt(k.c);
+  $('price').className=k.c>=k.o?'g':'r';
+  if(sig){
+    $('en').textContent=fmt(sig.entry);$('tp').textContent=fmt(sig.tp);$('sl').textContent=fmt(sig.sl);
+  }else $('en').textContent=$('tp').textContent=$('sl').textContent='--';
+  TT=targetTrend(C);draw();
+  if(Date.now()-extraAt>900){extraAt=Date.now();showExtra()}
+}
+function draw(){
+  const cv=$('cv'),r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+  if(cv.width!==W*r){cv.width=W*r;cv.height=H*r}
+  const x=cv.getContext('2d');x.setTransform(r,0,0,r,0,0);x.clearRect(0,0,W,H);
+  const d=C.slice(-45),lines=sig?[[sig.entry,'#58a6ff','এন্ট্রি'],[sig.tp,'#3fb950','TP'],[sig.sl,'#f85149','SL']]:[];
+  const all=d.flatMap(k=>[k.h,k.l]).concat(TT.slice(-d.length).map(t=>t.line).filter(v=>v!==null)).concat(lines.map(l=>l[0]));
+  let hi=Math.max(...all),lo=Math.min(...all);const pad=(hi-lo)*.06||1;hi+=pad;lo-=pad;
+  const Y=v=>(hi-v)/(hi-lo)*H,w=(W-62)/d.length;
+  x.font='11px system-ui';
+  d.forEach((k,i)=>{const cx=i*w+w/2;const td=TT[C.length-d.length+i];x.strokeStyle=x.fillStyle=td&&td.dir>0?'#3fb950':td&&td.dir<0?'#f0d000':'#8b949e';
+    const hollow=k.c>=k.o;
+    x.beginPath();x.moveTo(cx,Y(k.h));x.lineTo(cx,Y(k.l));x.stroke();
+    const bx=cx-w*.35,by=Y(Math.max(k.o,k.c)),bh=Math.max(1,Math.abs(Y(k.o)-Y(k.c)));
+    if(hollow){x.save();x.fillStyle='#12171f';x.fillRect(bx,by,w*.7,bh);x.restore();x.strokeRect(bx,by,w*.7,bh)}else x.fillRect(bx,by,w*.7,bh)});
+  d.forEach((k,i)=>{const j=C.length-d.length+i,a=TT[j-1],b=TT[j];if(!i||!a||!b||!a.dir||a.dir!==b.dir)return;
+    x.strokeStyle=b.dir>0?'#3fb950':'#f0d000';x.lineWidth=3;x.beginPath();x.moveTo((i-.5)*w,Y(a.line));x.lineTo((i+.5)*w,Y(b.line));x.stroke();x.lineWidth=1});
+  const tag=(v,col,t)=>{x.strokeStyle=x.fillStyle=col;x.setLineDash([4,4]);x.beginPath();x.moveTo(0,Y(v));x.lineTo(W-60,Y(v));x.stroke();x.setLineDash([]);x.fillText(fmt(v),W-58,Y(v)+4);if(t)x.fillText(t,4,Y(v)-3)};
+  const cl=C.map(k=>k.c);
+  [[9,'#f0b90b'],[21,'#58a6ff']].forEach(([n,col])=>{if(!cl.length)return;const e=ema(cl,n).slice(-d.length);x.strokeStyle=col;x.beginPath();e.forEach((v,i)=>x[i?'lineTo':'moveTo'](i*w+w/2,Y(v)));x.stroke()});
+  lines.forEach(l=>tag(...l));
+  if(d.length)tag(d[d.length-1].c,'#8b949e');
+}
+function renderLog(){
+  const t={win:'✅ TP',loss:'❌ SL'};
+  $('log').innerHTML=hist.length?hist.slice(-8).reverse().map(s=>`<div class="lv"><span class="${s.dir>0?'g':'r'}">${s.dir>0?'BUY':'SELL'} @ ${fmt(s.entry)}</span><span>${t[s.res]||'⏳ চলছে'}</span></div>`).join(''):'এখনো কোনো সিগন্যাল নেই।';
+}
+function beep(dir){
+  if(navigator.vibrate)navigator.vibrate([200,100,200]);
+  if(!actx)return;
+  [0,.25,.5].forEach(t=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=dir>0?1100:600;g.gain.value=.3;o.connect(g);g.connect(actx.destination);o.start(actx.currentTime+t);o.stop(actx.currentTime+t+.18)});
+}
+function push(k){
+  const p=C[C.length-1];
+  if(!p||k.t>p.t)C.push(k);else if(k.t===p.t)C[C.length-1]=k;else return;
+  if(C.length>1000)C.shift();
+  // only price seen after the signal counts for the live result
+  let changed=false;
+  hist.forEach(s=>{if(!s.res){const r=outcome(s,{h:k.c,l:k.c});if(r){s.res=r;changed=true}}});
+  if(changed)renderLog();
+}
+const toC=a=>({t:a[0],o:+a[1],h:+a[2],l:+a[3],c:+a[4],v:+a[5],bv:+a[9],q:+a[7],bq:+a[10]});
+async function get(path){const r=await fetch(API+path,{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
+
+async function start(){
+  const g=++gen;if(ws){ws.onclose=null;ws.close()}
+  last=Date.now();startBook();startDepth();startTrades();extraAt=0;TT=[];
+  $('status').textContent='কানেক্ট হচ্ছে…';
+  try{
+    const t0=Date.now(),t=await get('time');skew=t.serverTime-(t0+Date.now())/2;
+    const d=await get(`klines?symbol=${sym}&interval=${tf}&limit=1000`);
+    if(g!==gen)return;
+    C=d.map(toC);backtest();nextAccuracy();render();
+  }catch(e){if(g===gen)$('status').textContent='ডেটা আসছে না। ইন্টারনেট দেখুন, আবার চেষ্টা হচ্ছে…';return}
+  ws=new WebSocket(`${WSS}${sym.toLowerCase()}@kline_${tf}`);
+  ws.onmessage=e=>{if(g!==gen)return;const k=JSON.parse(e.data).k;if(!k)return;last=Date.now();
+    push({t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,bv:+k.V,q:+k.q,bq:+k.Q});$('status').textContent='🟢 লাইভ · '+sym;render()};
+}
+let bws,book=null;
+function showBook(){
+  $('bid').textContent=book?fmt(book.b):'--';$('ask').textContent=book?fmt(book.a):'--';
+  $('spr').textContent=book?(book.a-book.b).toFixed(2):'--';
+}
+function startBook(){
+  if(bws){bws.onmessage=null;bws.close()}
+  book=null;showBook();const want=sym;
+  bws=new WebSocket(`${WSS}${sym.toLowerCase()}@bookTicker`);
+  bws.onmessage=e=>{if(want!==sym)return;const d=JSON.parse(e.data);if(d.b&&d.a){book={b:+d.b,a:+d.a};showBook()}};
+}
+let dws,depth=null,depthAt=0;
+function startDepth(){
+  if(dws){dws.onmessage=null;dws.close()}
+  depth=null;const want=sym;
+  dws=new WebSocket(`${WSS}${sym.toLowerCase()}@depth20@1000ms`);
+  dws.onmessage=e=>{if(want!==sym)return;const d=JSON.parse(e.data);if(!d.bids||!d.asks)return;
+    const sum=a=>a.reduce((t,x)=>t+ +x[1],0),b=sum(d.bids),a=sum(d.asks);if(b+a){depth=Math.round(100*b/(a+b));depthAt=Date.now()}};
+}
+function showFlow(){
+  const k=C[C.length-1];if(!k)return;
+  $('ohlc').textContent=`ওপেন ${fmt(k.o)} · হাই ${fmt(k.h)} · লো ${fmt(k.l)} · ক্লোজ ${fmt(k.c)}`;
+  const bar=(t,v)=>`<div style="margin-top:6px">${t}: <span class="g">বায়ার ${v}%</span> · <span class="r">সেলার ${100-v}%</span><div style="height:8px;border-radius:4px;background:#f85149"><div style="height:8px;border-radius:4px;background:#3fb950;width:${v}%"></div></div></div>`;
+  let h='';
+  if(k.v)h+=bar('এই ক্যান্ডেলের কেনাবেচা',Math.round(100*k.bv/k.v));
+  if(depth!==null&&Date.now()-depthAt<10000)h+=bar('অর্ডার বুকে অপেক্ষমান',depth);
+  $('flow').innerHTML=h||'ডেটা আসছে…';
+}
+let polling=false;
+async function poll(){
+  if(polling)return;polling=true;const g=gen;
+  try{const d=await get(`klines?symbol=${sym}&interval=${tf}&limit=2`);
+    if(g===gen){d.map(toC).forEach(push);$('status').textContent='🟢 লাইভ · '+sym;render()}}
+  catch(e){if(g===gen)$('status').textContent='🔴 ফিড বন্ধ, আবার চেষ্টা হচ্ছে…'}
+  polling=false;
+}
+function tick(){
+  $('clock').textContent='ঢাকা '+new Date(now()).toLocaleTimeString('en-GB',{timeZone:'Asia/Dhaka'});
+  showFlow();
+  const left=sec-(now()/1000%sec),s=Math.floor(left);
+  $('timer').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+  const idle=Date.now()-last;
+  if(idle>30000)start();else if(idle>4000)poll();
+  const id=Math.floor(now()/1000/sec),k=C[C.length-1];
+  if(left<=10&&left>=5&&id!==signalled&&k&&k.t===id*sec*1000){
+    if(idle>8000)return; // stale data: no signal
+    signalled=id;
+    showNext();
+    const a=analyze(C),el=$('sig');
+    $('why').textContent=a.why;
+    if(a.dir){
+      sig=levels(a.dir,k.c,a.atr);hist.push(sig);
+      el.textContent=a.dir>0?'🟢 BUY নিন':'🔴 SELL নিন';el.className=a.dir>0?'g':'r';
+      beep(a.dir);renderLog();
+    }else{sig=null;el.textContent='⚪ ট্রেড নেবেন না';el.className='muted'}
+    render();
+  }
+}
+function reset(){
+  C=[];sig=null;hist=[];signalled=0;off=load('off_'+sym);
+  $('sig').textContent='অপেক্ষা করুন';$('sig').className='';
+  $('why').textContent='ক্যান্ডেল শেষ হওয়ার ১০ সেকেন্ড আগে অ্যানালাইসিস আসবে।';
+  $('bt').textContent='হিসাব হচ্ছে…';$('price').textContent='--';
+  $('en').textContent=$('tp').textContent=$('sl').textContent='--';
+  $('nx').textContent='ক্যান্ডেল শেষ হওয়ার ১০ সেকেন্ড আগে আসবে।';$('nx').className='muted';$('nxa').textContent='';$('cv').width=0;showOff();renderLog();start();
+}
+function showOff(){$('off').textContent=off?`মেলানো আছে: ${off>0?'+':''}${off.toFixed(2)}`:''}
+function buttons(box,list,cur,pick){
+  list.forEach(([label,val])=>{const b=document.createElement('button');b.textContent=label;if(val===cur)b.className='on';
+    b.onclick=()=>{[...box.children].forEach(c=>c.className='');b.className='on';pick(val);reset()};box.appendChild(b)});
+}
+buttons($('markets'),M,sym,v=>sym=v);
+buttons($('tfs'),TF.map(t=>[t[0],t[0]]),tf,v=>{tf=v;sec=TF.find(t=>t[0]===v)[1]});
+$('set').onclick=()=>{const v=parseFloat($('ex').value.replace(/,/g,'')),k=C[C.length-1];if(!v||!k)return;off=v-k.c;save('off_'+sym,off);$('ex').value='';showOff();render();renderLog()};
+$('clr').onclick=()=>{off=0;save('off_'+sym,0);showOff();render();renderLog()};
+async function keepAwake(){try{wake=await navigator.wakeLock.request('screen')}catch(e){}}
+$('snd').onclick=()=>{actx=actx||new(window.AudioContext||window.webkitAudioContext)();actx.resume();beep(1);keepAwake();$('snd').textContent='🔔 সাউন্ড চালু আছে'};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){start();if(actx){actx.resume();keepAwake()}}});
+showOff();start();setInterval(tick,250);
+</script>
+</body></html>
